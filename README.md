@@ -28,4 +28,4 @@ Run `./gradlew test` for the JUnit suite or `./gradlew clean build` to create `b
 
 ## Origins
 
-ModelShelf began as a four-person Java course project. The public edition builds on the team’s work with a revised Swing interface, explainable recommendations, and collection analytics. The team used AI tools for development, testing, and documentation.
+ModelShelf began as a four-person Java course project (CS5004 Mengyuan Ding, Kecheng Hu, Hongkun Yi, Yunmengze Fang). The public edition builds on the team’s work with a revised Swing interface, explainable recommendations, and collection analytics. The team used AI tools for development, testing, and documentation.
