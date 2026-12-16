@@ -118,6 +118,45 @@ class ModelShelfApplicationTest {
     }
 
     @Test
+    void listStatisticsShowUnsavedEditsWithoutChangingTheActiveList() throws Exception {
+        withApp(app -> {
+            var frame = app.window();
+            var catalog = first(frame, CatalogPanel.class);
+            var lists = first(frame, ListPanel.class);
+            var statistics = first(frame, StatisticsPanel.class);
+            var scope = all(statistics).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                    .filter(box -> "Full catalog".equals(box.getItemAt(0))).findFirst().orElseThrow();
+            var table = first(statistics, JTable.class);
+            openRow(catalog, 0);
+            click(frame, "Add To List");
+            click(lists, "View statistics");
+            assertTrue(statistics.isVisible());
+            assertEquals(4, scope.getSelectedIndex());
+            assertEquals(1, itemCount(table));
+
+            scope.setSelectedIndex(5);
+            assertEquals(0, itemCount(table));
+            click(frame, "Lists");
+            assertEquals("Reading", first(lists, JComboBox.class).getSelectedItem());
+            click(frame, "Catalog");
+            openRow(catalog, 1);
+            click(frame, "Add To List");
+            click(lists, "View statistics");
+            assertEquals(4, scope.getSelectedIndex());
+            assertEquals(2, itemCount(table));
+
+            click(frame, "Lists");
+            assertEquals("Reading", first(lists, JComboBox.class).getSelectedItem());
+            first(lists, JList.class).setSelectedIndex(1);
+            click(lists, "Remove selected");
+            click(frame, "Statistics");
+            assertEquals(4, scope.getSelectedIndex());
+            assertEquals(1, itemCount(table));
+            assertTrue(new JsonListRepository().loadLists(AppPaths.listsPath()).get(0).getEntries().isEmpty());
+        });
+    }
+
+    @Test
     void replacingImportsClearsActionTargetsAndPrunesComparison() throws Exception {
         withApp(app -> {
             var frame = app.window();
@@ -176,7 +215,8 @@ class ModelShelfApplicationTest {
             String previous = System.getProperty("modelshelf.data.dir");
             System.setProperty("modelshelf.data.dir", data.toString());
             try {
-                new JsonListRepository().saveLists(List.of(new SavedList("Reading")), AppPaths.listsPath());
+                new JsonListRepository().saveLists(List.of(new SavedList("Reading"), new SavedList("Later")),
+                        AppPaths.listsPath());
                 var app = new ModelShelfApplication();
                 try {
                     app.window().setSize(850, 620);

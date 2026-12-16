@@ -8,10 +8,22 @@ The **Scope** menu shows how many items each option includes. Changing the scope
 | Current search & filters | The items matching the search text and filters in **Catalog**. Opening **Statistics** applies pending changes automatically. |
 | Rated only | Items from the full catalog with a personal rating from 1 to 5 |
 | Unrated only | Items from the full catalog with a zero rating or no personal record |
+| List · *name* | Available items in that list, regardless of the current search and filters |
 
 Searching and filtering only affect **Current search & filters**. If every item matches, the dashboard explains why the charts match the full catalog. Choose **Edit filters** to return to the catalog. Sorting alone leaves the totals unchanged. A scope with no results clears the charts.
 
 To try it with the bundled catalog, type `BERT` in **Catalog**, open **Statistics** and choose **Current search & filters**. The count drops from 31 to 2. Choose **Edit filters**, then **Clear** to reset the search.
+
+## Statistics for a list
+
+Choose **Lists → View statistics** for the active list, or open **Statistics → Scope** and choose any list by name. The cards, overview charts, activity charts and breakdown table all use the same list membership. Switching lists in **Scope** keeps the active list in **Lists** unchanged, so adding items and generating recommendations still use your original selection.
+
+- List counts include unsaved additions and removals in this window. Use **Save all lists** to keep changes after closing.
+- An item in two lists counts once in each list. Ratings and status belong to the item and are shared by all lists.
+- A missing catalog entry stays in the list. The dashboard reports how many entries are missing and excludes them from calculations. An empty list clears the charts.
+- Loading another lists file keeps the chosen list if its ID is still present. Otherwise the dashboard returns to **Full catalog**.
+
+![Statistics for an example saved list](screenshots/list-statistics.png)
 
 ## Overview
 

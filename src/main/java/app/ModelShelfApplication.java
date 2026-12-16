@@ -85,6 +85,7 @@ public final class ModelShelfApplication {
         recommendations.setContext(lists::getActiveList, comparison::getSelection);
         statistics = new StatisticsControllerImpl(new StatisticsService(), active.getAllItems(), data);
         statistics.setCurrentResultsSupplier(catalog::getCurrentResults);
+        statistics.setSavedListsSupplier(lists::getSavedLists);
 
         browser = new CatalogPanel(catalog);
         listPanel = new ListPanel(lists);
@@ -113,6 +114,7 @@ public final class ModelShelfApplication {
         detail.setEditListener(this::editSelection);
         lists.setListPresenter(listPanel::displayList);
         listPanel.setOpenItemListener(catalog::selectItem);
+        listPanel.setStatisticsListener(this::showListStatistics);
         comparison.setSelectionPresenter(ids -> {
             comparePanel.updateSelection(ids);
             updateActions();
@@ -127,6 +129,11 @@ public final class ModelShelfApplication {
 
     MainFrame window() {
         return window;
+    }
+
+    void showListStatistics(String listId) {
+        statistics.selectList(listId);
+        window.showStatisticsView();
     }
 
     private void updateActions() {

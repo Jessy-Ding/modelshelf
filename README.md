@@ -23,7 +23,7 @@ On Windows, use `gradlew.bat run`. To try the app with an isolated profile, run 
 3. **Discover.** On a fresh profile, **Recommend** ranks **RoBERTa Base** first with 91.25 points. **View details** opens the item. The [formula and worked example](docs/recommendations.md) explain each contribution and how low ratings affect ranking.
 4. **Compare.** Add two to four items with **Add To Compare**. The tab shows the selection count. Use **Differences only** to hide identical rows. [See a comparison](docs/screenshots/comparison.png).
 5. **Organize.** Choose **Add To List** to create your first list. In **Lists**, switch the active list, reorder entries, or reopen an item. **Save all lists** writes JSON. **Export CSV** writes the active list to a file you choose.
-6. **Analyze.** In **Statistics**, switch between the full catalog, current search results, rated items and unrated items. Each option shows its item count. See [how totals and averages are calculated](docs/statistics.md), including the [activity view](docs/screenshots/activity.png) and [sortable breakdown](docs/screenshots/breakdown.png).
+6. **Analyze.** In **Statistics**, choose the full catalog, current search results, rated or unrated items, or any of your lists. Each option shows its item count. Use **Lists → View statistics** to jump directly to the active list. See [how totals and averages are calculated](docs/statistics.md), including the [activity view](docs/screenshots/activity.png) and [sortable breakdown](docs/screenshots/breakdown.png).
 
 | Personalized recommendations | Catalog statistics |
 | --- | --- |

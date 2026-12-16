@@ -2,6 +2,7 @@ package views.swing;
 
 import controllers.StatisticsController;
 import controllers.StatisticsController.Scope;
+import controllers.StatisticsController.ListScope;
 import model.ItemStatus;
 import model.StatisticsSummary;
 import views.StatisticsView;
@@ -9,6 +10,7 @@ import views.StatisticsView;
 import javax.swing.*;
 import java.awt.*;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -24,8 +26,10 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
     };
 
     private final StatisticsController controller;
-    private final JComboBox<String> scope = new JComboBox<>(
-            new String[]{"Full catalog", "Current search & filters", "Rated only", "Unrated only"});
+    private static final String[] BUILT_INS = {"Full catalog", "Current search & filters", "Rated only", "Unrated only"};
+    private final JComboBox<Object> scope = new JComboBox<>(BUILT_INS);
+    private List<ListScope> displayedLists = List.of();
+    private boolean updatingMenu;
     private final JButton editFilters = new JButton("Edit filters");
     private final JPanel metrics = new JPanel(new GridLayout(1, 5, 8, 0));
     private final JLabel insight = new JLabel("Click Refresh to load statistics.");
@@ -44,21 +48,38 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
                 @Override
                 public Component getListCellRendererComponent(JList<?> list, Object value, int index,
                                                                boolean selected, boolean focus) {
-                    int row = index < 0 ? scope.getSelectedIndex() : index;
-                    Integer count = row < 0 ? null : controller.scopeCounts().get(Scope.values()[row]);
-                    String text = value + (count == null || value == scope.getPrototypeDisplayValue()
-                            ? "" : "  (" + count + ")");
+                    String text;
+                    if (value instanceof ListScope option) {
+                        text = "List · " + option.name() + "  (" + option.available() + ")";
+                        setToolTipText(text);
+                    } else {
+                        int row = index < 0 ? scope.getSelectedIndex() : index;
+                        Integer count = row < 0 || row >= BUILT_INS.length ? null
+                                : controller.scopeCounts().get(Scope.values()[row]);
+                        text = value + (count == null || value == scope.getPrototypeDisplayValue()
+                                ? "" : "  (" + count + ")");
+                        setToolTipText(null);
+                    }
                     return super.getListCellRendererComponent(list, text, index, selected, focus);
                 }
             });
-            scope.setPrototypeDisplayValue("Current search & filters  (99999)");
+            scope.setPrototypeDisplayValue("Current search & filters  (99999)     ");
+            scope.setMaximumRowCount(12);
             JLabel label = new JLabel("Scope");
             label.setLabelFor(scope);
             controls.add(label);
             controls.add(scope);
             editFilters.setVisible(false);
             controls.add(editFilters);
-            scope.addActionListener(e -> controller.setScope(selectedScope()));
+            scope.addActionListener(e -> {
+                if (updatingMenu || scope.getSelectedIndex() < 0) return;
+                if (scope.getSelectedItem() instanceof ListScope list) {
+                    controller.selectList(list.id());
+                    controller.refreshStatistics();
+                } else {
+                    controller.setScope(Scope.values()[scope.getSelectedIndex()]);
+                }
+            });
         }
         JButton refreshButton = new JButton("Refresh");
         refreshButton.addActionListener(e -> controller.refreshStatistics());
@@ -84,15 +105,43 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
         editFilters.addActionListener(e -> edit.run());
     }
 
-    private Scope selectedScope() {
-        return Scope.values()[scope.getSelectedIndex()];
+    /** Keep list IDs separate from labels, even when loaded files contain duplicate names. */
+    private void syncMenu() {
+        updatingMenu = true;
+        try {
+            List<ListScope> lists = controller.listScopes();
+            if (!displayedLists.equals(lists)) {
+                DefaultComboBoxModel<Object> model = new DefaultComboBoxModel<>(BUILT_INS);
+                lists.forEach(model::addElement);
+                scope.setModel(model);
+                displayedLists = lists;
+            }
+            ListScope list = controller.selectedList();
+            scope.setSelectedItem(list == null ? BUILT_INS[controller.selectedScope().ordinal()] : list);
+            scope.setToolTipText(list == null ? null : "List · " + list.name() + "  (" + list.available() + ")");
+            scope.repaint();
+        } finally {
+            updatingMenu = false;
+        }
+    }
+
+    private String listInsight(ListScope list, int rated) {
+        if (list.available() + list.missing() == 0) {
+            return "This list is empty. Add items in Catalog to see statistics.";
+        }
+        if (list.missing() > 0) {
+            return list.available() + " of " + (list.available() + list.missing()) + " entries included   ·   "
+                    + list.missing() + " missing from catalog   ·   " + list.name();
+        }
+        return rated + " rated   ·   " + (list.available() - rated) + " unrated   ·   " + list.name();
     }
 
     @Override
     public void displayStatistics(StatisticsSummary summary) {
-        Scope selected = selectedScope();
+        syncMenu();
+        Scope selected = controller.selectedScope();
+        ListScope list = controller.selectedList();
         editFilters.setVisible(selected == Scope.CURRENT && editFilters.getActionListeners().length > 0);
-        scope.repaint();
         metrics.removeAll();
         overview.removeAll();
         activity.removeAll();
@@ -108,7 +157,9 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
         metrics.add(metric("Latest release", newest));
         breakdown.display(summary);
         tabs.setVisible(total > 0);
-        if (total == 0) {
+        if (list != null) {
+            insight.setText(listInsight(list, rated));
+        } else if (total == 0) {
             insight.setText(switch (selected) {
                 case FULL -> "Your catalog is empty. Import a catalog to see statistics.";
                 case CURRENT -> "No matches. Choose Edit filters to change or clear the catalog search.";
@@ -133,6 +184,8 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
                         + (rated == 0 ? "Edit an item to add your first rating."
                         : (total - rated) + " unrated. Your mean uses ratings from 1 to 5."));
             }
+        }
+        if (total > 0) {
             overview.add(pair(
                     chart("Category", bars(summary.getCountsByCategory(), total, TEAL)),
                     chart("Asset type", bars(summary.getCountsByAssetType(), total, BLUE))

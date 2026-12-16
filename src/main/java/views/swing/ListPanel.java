@@ -21,6 +21,7 @@ public class ListPanel extends JPanel implements ListView {
     private final JComboBox<String> chooser = new JComboBox<>();
     private final JList<String> entries = new JList<>();
     private final JLabel status = new JLabel();
+    private final JButton statistics = new JButton("View statistics");
     private final JButton open = new JButton("Open item");
     private final JButton up = new JButton("Move up");
     private final JButton down = new JButton("Move down");
@@ -40,7 +41,10 @@ public class ListPanel extends JPanel implements ListView {
         header.add(title, BorderLayout.WEST);
         header.add(chooser, BorderLayout.CENTER);
         JButton create = new JButton("New list");
-        header.add(create, BorderLayout.EAST);
+        JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
+        actions.add(statistics);
+        actions.add(create);
+        header.add(actions, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
         chooser.setRenderer(new PlainRenderer());
@@ -92,6 +96,11 @@ public class ListPanel extends JPanel implements ListView {
         load.addActionListener(e -> runAction(this::loadLists));
         export.addActionListener(e -> runAction(this::exportList));
         save.addActionListener(e -> runAction(this::saveLists));
+        updateButtons();
+    }
+
+    public void setStatisticsListener(Consumer<String> listener) {
+        statistics.addActionListener(e -> listener.accept(controller.getActiveList().getId()));
         updateButtons();
     }
 
@@ -188,6 +197,7 @@ public class ListPanel extends JPanel implements ListView {
         up.setEnabled(index > 0);
         down.setEnabled(index >= 0 && index + 1 < entries.getModel().getSize());
         remove.setEnabled(index >= 0);
+        statistics.setEnabled(controller.getActiveList() != null && statistics.getActionListeners().length > 0);
         save.setEnabled(controller.getActiveList() != null);
         export.setEnabled(controller.getActiveList() != null);
         chooser.setEnabled(controller.getActiveList() != null);
