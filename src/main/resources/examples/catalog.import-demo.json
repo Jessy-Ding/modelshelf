@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "id": "user-rag-eval-suite",
+      "name": "User RAG Eval Suite",
+      "assetType": "BENCHMARK",
+      "category": "NLP",
+      "taskType": "REASONING_EVALUATION",
+      "modality": "TEXT",
+      "license": "OPEN",
+      "difficulty": "INTERMEDIATE",
+      "releaseYear": 2025,
+      "organization": "Local Research Group",
+      "sizeLabel": "Benchmark Pack",
+      "description": "A user-imported benchmark collection for retrieval-augmented generation evaluation.",
+      "impactNote": "Useful for comparing locally tracked RAG systems.",
+      "sourceLink": "https://example.com/user-rag-eval-suite",
+      "thumbnailPath": "",
+      "tags": [
+        "rag",
+        "evaluation",
+        "benchmark"
+      ]
+    },
+    {
+      "id": "user-medical-vision-set",
+      "name": "User Medical Vision Set",
+      "assetType": "DATASET",
+      "category": "COMPUTER_VISION",
+      "taskType": "IMAGE_CLASSIFICATION",
+      "modality": "IMAGE",
+      "license": "RESEARCH_ONLY",
+      "difficulty": "ADVANCED",
+      "releaseYear": 2024,
+      "organization": "Hospital AI Lab",
+      "sizeLabel": "120K images",
+      "description": "A user-imported medical image dataset for local experimentation.",
+      "impactNote": "Contains sensitive-domain examples and should be reviewed carefully before use.",
+      "sourceLink": "https://example.com/user-medical-vision-set",
+      "thumbnailPath": "",
+      "tags": [
+        "medical",
+        "vision",
+        "classification"
+      ]
+    }
+  ]
+}

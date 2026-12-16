@@ -1,0 +1,30 @@
+# Gradle and compiled output
+.gradle/
+build/
+bin/
+out/
+*.class
+*.zip
+*.tar.gz
+*.log
+hs_err_pid*
+replay_pid*
+
+# Editor and platform state
+.vscode/
+.idea/
+*.iml
+.DS_Store
+
+# Local files and private runtime data
+.env*
+*.pem
+*.key
+*.p12
+*.jks
+/user/
+/imported/
+user-data.json
+lists.json
+lists-export.csv
+imported-catalog.json

@@ -1,0 +1,44 @@
+plugins {
+    id 'application'
+}
+
+repositories { mavenCentral() }
+
+application {
+    mainClass = 'app.ModelShelfApplication'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.20.1'
+    implementation 'com.opencsv:opencsv:5.12.0'
+    implementation 'com.formdev:flatlaf:3.6.2'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'modelshelf.data.dir', layout.buildDirectory.dir('test-data').get().asFile.absolutePath
+}
+
+run {
+    if (project.hasProperty('dataDir')) {
+        systemProperty 'modelshelf.data.dir', project.file(project.property('dataDir')).absolutePath
+    }
+}
+
+distributions {
+    main {
+        contents {
+            filesMatching('ModelShelf.command') {
+                permissions { unix('rwxr-xr-x') }
+            }
+        }
+    }
+}
