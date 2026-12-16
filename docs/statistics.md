@@ -21,7 +21,7 @@ Choose **Lists â†’ View statistics** for the active list, or open **Statistics â
 - List counts include unsaved additions and removals in this window. Use **Save all lists** to keep changes after closing.
 - An item in two lists counts once in each list. Ratings and status belong to the item and are shared by all lists.
 - A missing catalog entry stays in the list. The dashboard reports how many entries are missing and excludes them from calculations. An empty list clears the charts.
-- Loading another lists file keeps the chosen list if its ID is still present. Otherwise the dashboard returns to **Full catalog**.
+- Deleting the selected list or loading a file without its ID returns the dashboard to **Full catalog**. Use **Undo delete** in **Lists** before saving to restore a deleted list, then choose **View statistics** to reopen its charts.
 
 ![Statistics for an example saved list](screenshots/list-statistics.png)
 

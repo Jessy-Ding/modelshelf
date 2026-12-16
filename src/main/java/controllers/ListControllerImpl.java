@@ -6,6 +6,9 @@ import model.UserItemData;
 import service.ListService;
 import service.LoadReport;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,6 +24,9 @@ public class ListControllerImpl implements ListController {
     private Map<String, UserItemData> userDataByItemId;
     private List<SavedList> savedLists;
     private SavedList activeList;
+    private record DeletedList(SavedList list, int position, int remainingCount) { }
+    private final Deque<DeletedList> deleted = new ArrayDeque<>();
+    // Deletions track their own unsaved state so undo never discards unrelated edits.
     private boolean dirty;
     private String selectedItemId;
     private String savePath;
@@ -65,9 +71,51 @@ public class ListControllerImpl implements ListController {
     @Override
     public void createNewList(String listName) {
         SavedList newList = listService.createList(listName, savedLists);
+        var updated = new ArrayList<>(savedLists);
+        updated.add(newList);
+        savedLists = List.copyOf(updated);
         activeList = newList;
-        savedLists = appendOrReplace(savedLists, newList);
         dirty = true;
+        refreshView();
+    }
+
+    @Override
+    public void deleteActiveList() {
+        SavedList target = requireActiveList();
+        int index = savedLists.indexOf(target);
+        var remaining = new ArrayList<>(savedLists);
+        remaining.remove(index);
+        deleted.push(new DeletedList(target, index, remaining.size()));
+        savedLists = List.copyOf(remaining);
+        activeList = remaining.isEmpty() ? null : remaining.get(Math.min(index, remaining.size() - 1));
+        refreshView();
+    }
+
+    @Override
+    public SavedList lastDeletedList() {
+        return deleted.isEmpty() ? null : deleted.peek().list();
+    }
+
+    @Override
+    public void undoDeleteList() {
+        if (deleted.isEmpty()) {
+            throw new IllegalStateException("No deleted list to restore.");
+        }
+        DeletedList previous = deleted.pop();
+        SavedList restored = previous.list();
+        // New lists are appended and deletions undone in reverse order. Only a name
+        // reused after deletion needs a suffix. Imported lists can already share names.
+        String original = restored.getName();
+        if (savedLists.stream().skip(previous.remainingCount()).anyMatch(list -> list.getName().equalsIgnoreCase(original))) {
+            int suffix = 1;
+            do {
+                restored.rename(original + " (restored " + suffix++ + ")");
+            } while (savedLists.stream().anyMatch(list -> list.getName().equalsIgnoreCase(restored.getName())));
+        }
+        var updated = new ArrayList<>(savedLists);
+        updated.add(previous.position(), restored);
+        savedLists = List.copyOf(updated);
+        activeList = restored;
         refreshView();
     }
 
@@ -102,12 +150,11 @@ public class ListControllerImpl implements ListController {
     /** Saves the current set of lists to the configured path. */
     @Override
     public void saveCurrentList() {
-        SavedList list = requireActiveList();
         if (savePath == null || savePath.isBlank()) {
             throw new IllegalStateException("savePath must be configured before saving");
         }
-        savedLists = appendOrReplace(savedLists, list);
         listService.saveLists(savedLists, savePath);
+        deleted.clear();
         dirty = false;
         refreshView();
     }
@@ -123,6 +170,7 @@ public class ListControllerImpl implements ListController {
                 ? new LoadReport<>(listService.loadLists(filePath), List.of())
                 : listService.loadLists(filePath, catalog);
         savedLists = List.copyOf(report.getData());
+        deleted.clear();
         dirty = false;
         activeList = savedLists.isEmpty() ? null : savedLists.get(0);
         refreshView();
@@ -146,7 +194,7 @@ public class ListControllerImpl implements ListController {
 
     @Override
     public boolean hasUnsavedChanges() {
-        return dirty;
+        return dirty || !deleted.isEmpty();
     }
 
     @Override
@@ -259,29 +307,5 @@ public class ListControllerImpl implements ListController {
             throw new IllegalStateException("No active list is selected");
         }
         return activeList;
-    }
-
-    /**
-     * Replaces the matching list in the tracked collection or appends it when it is new.
-     *
-     * @param existingLists current saved lists
-     * @param updatedList list instance to insert
-     * @return updated immutable list snapshot
-     */
-    private List<SavedList> appendOrReplace(List<SavedList> existingLists, SavedList updatedList) {
-        java.util.ArrayList<SavedList> updated = new java.util.ArrayList<>();
-        boolean replaced = false;
-        for (SavedList existing : existingLists) {
-            if (existing.getId().equals(updatedList.getId())) {
-                updated.add(updatedList);
-                replaced = true;
-            } else {
-                updated.add(existing);
-            }
-        }
-        if (!replaced) {
-            updated.add(updatedList);
-        }
-        return List.copyOf(updated);
     }
 }

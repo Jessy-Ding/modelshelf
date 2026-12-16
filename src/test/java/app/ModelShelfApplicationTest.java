@@ -137,7 +137,7 @@ class ModelShelfApplicationTest {
             scope.setSelectedIndex(5);
             assertEquals(0, itemCount(table));
             click(frame, "Lists");
-            assertEquals("Reading", first(lists, JComboBox.class).getSelectedItem());
+            assertEquals("Reading", ((SavedList) first(lists, JComboBox.class).getSelectedItem()).getName());
             click(frame, "Catalog");
             openRow(catalog, 1);
             click(frame, "Add To List");
@@ -146,7 +146,7 @@ class ModelShelfApplicationTest {
             assertEquals(2, itemCount(table));
 
             click(frame, "Lists");
-            assertEquals("Reading", first(lists, JComboBox.class).getSelectedItem());
+            assertEquals("Reading", ((SavedList) first(lists, JComboBox.class).getSelectedItem()).getName());
             first(lists, JList.class).setSelectedIndex(1);
             click(lists, "Remove selected");
             click(frame, "Statistics");

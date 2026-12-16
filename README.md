@@ -22,7 +22,7 @@ On Windows, use `gradlew.bat run`. To try the app with an isolated profile, run 
 2. **Personalize.** Open **BERT Base Uncased**, choose **Edit Notes/Rating** and save a rating of 5. Leave personal tags empty for this example. A rating of 0 means unrated.
 3. **Discover.** On a fresh profile, **Recommend** ranks **RoBERTa Base** first with 91.25 points. **View details** opens the item. The [formula and worked example](docs/recommendations.md) explain each contribution and how low ratings affect ranking.
 4. **Compare.** Add two to four items with **Add To Compare**. The tab shows the selection count. Use **Differences only** to hide identical rows. [See a comparison](docs/screenshots/comparison.png).
-5. **Organize.** Choose **Add To List** to create your first list. In **Lists**, switch the active list, reorder entries, or reopen an item. **Save all lists** writes JSON. **Export CSV** writes the active list to a file you choose.
+5. **Organize.** Choose **Add To List** to create your first list. In **Lists**, switch the active list, reorder entries, or reopen an item. **Remove selected** removes one entry. **Delete list** removes the active list after confirmation. **Undo delete** restores it until **Save all lists** writes the changes to JSON. **Export CSV** writes the active list to a file you choose.
 6. **Analyze.** In **Statistics**, choose the full catalog, current search results, rated or unrated items, or any of your lists. Each option shows its item count. Use **Lists → View statistics** to jump directly to the active list. See [how totals and averages are calculated](docs/statistics.md), including the [activity view](docs/screenshots/activity.png) and [sortable breakdown](docs/screenshots/breakdown.png).
 
 | Personalized recommendations | Catalog statistics |
@@ -53,7 +53,7 @@ The build produces a desktop distribution in `build/distributions/modelshelf.zip
 
 ### Testing
 
-Run `./gradlew test` for the full suite. The report is written to `build/reports/tests/test/index.html`. Component tests exercise Swing actions on the event dispatch thread. Three window and dialog tests require a display. On a Linux server with Xvfb installed, use `xvfb-run -a ./gradlew test`.
+Run `./gradlew test` for the full suite. The report is written to `build/reports/tests/test/index.html`. Component tests exercise Swing actions on the event dispatch thread. Window and dialog tests require a display. On a Linux server with Xvfb installed, use `xvfb-run -a ./gradlew test`.
 
 The [application](src/main/java/app/ModelShelfApplication.java) wires Swing panels to controllers. The [services](src/main/java/service) implement ranking, statistics, search and list behavior. The [repositories](src/main/java/repository) handle JSON and CSV. When changing a calculation or interaction, include a regression test and update its example.
 

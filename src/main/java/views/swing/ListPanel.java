@@ -15,12 +15,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-/** Manage multiple saved lists. Rows and list choices are resolved by index, never by parsing labels. */
+/** Manage multiple saved lists. List choices use IDs and entry rows use their position. */
 public class ListPanel extends JPanel implements ListView {
     private final ListController controller;
-    private final JComboBox<String> chooser = new JComboBox<>();
+    private final JComboBox<SavedList> chooser = new JComboBox<>();
     private final JList<String> entries = new JList<>();
     private final JLabel status = new JLabel();
+    private final JButton delete = new JButton("Delete list");
+    private final JButton undo = new JButton("Undo delete");
     private final JButton statistics = new JButton("View statistics");
     private final JButton open = new JButton("Open item");
     private final JButton up = new JButton("Move up");
@@ -41,9 +43,12 @@ public class ListPanel extends JPanel implements ListView {
         header.add(title, BorderLayout.WEST);
         header.add(chooser, BorderLayout.CENTER);
         JButton create = new JButton("New list");
-        JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
+        JPanel actions = new JPanel(new GridLayout(1, 3, 6, 0));
         actions.add(statistics);
         actions.add(create);
+        delete.setForeground(new Color(0xA42C34));
+        delete.setToolTipText("Delete the active list while keeping all catalog items and personal data.");
+        actions.add(delete);
         header.add(actions, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
@@ -76,6 +81,7 @@ public class ListPanel extends JPanel implements ListView {
         footer.add(status, BorderLayout.CENTER);
         JButton load = new JButton("Load JSON");
         JPanel fileActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        fileActions.add(undo);
         fileActions.add(load);
         fileActions.add(export);
         fileActions.add(save);
@@ -83,12 +89,18 @@ public class ListPanel extends JPanel implements ListView {
         add(footer, BorderLayout.SOUTH);
 
         chooser.addActionListener(event -> {
-            int index = chooser.getSelectedIndex();
-            if (!rebuilding && index >= 0) {
-                controller.setActiveList(controller.getSavedLists().get(index).getId());
+            if (!rebuilding && chooser.getSelectedItem() instanceof SavedList selected) {
+                controller.setActiveList(selected.getId());
             }
         });
         create.addActionListener(e -> runAction(this::createList));
+        delete.addActionListener(e -> runAction(() -> {
+            SavedList target = controller.getActiveList();
+            if (target != null && confirmDelete(target) && controller.getActiveList() == target) {
+                controller.deleteActiveList();
+            }
+        }));
+        undo.addActionListener(e -> runAction(controller::undoDeleteList));
         open.addActionListener(e -> runAction(() -> openItem.accept(selectedId())));
         up.addActionListener(e -> runAction(() -> move(-1)));
         down.addActionListener(e -> runAction(() -> move(1)));
@@ -117,6 +129,22 @@ public class ListPanel extends JPanel implements ListView {
         }
         controller.createNewList(name.trim());
         return true;
+    }
+
+    boolean confirmDelete(SavedList list) {
+        int count = list.getEntries().size();
+        String description = "Delete “" + list.getName() + "” (" + count + (count == 1 ? " item" : " items") + ")?";
+        JTextArea message = new JTextArea(description + "\n\n"
+                + "Catalog items, notes, ratings and other lists will stay intact.\n"
+                + "You can undo this until you save all lists.", 0, 38);
+        message.setFont(UIManager.getFont("Label.font"));
+        message.setEditable(false);
+        message.setOpaque(false);
+        message.setLineWrap(true);
+        message.setWrapStyleWord(true);
+        String[] options = {"Cancel", "Delete list"};
+        return JOptionPane.showOptionDialog(this, message, "Delete list",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]) == 1;
     }
 
     private void runAction(Runnable action) {
@@ -198,7 +226,12 @@ public class ListPanel extends JPanel implements ListView {
         down.setEnabled(index >= 0 && index + 1 < entries.getModel().getSize());
         remove.setEnabled(index >= 0);
         statistics.setEnabled(controller.getActiveList() != null && statistics.getActionListeners().length > 0);
-        save.setEnabled(controller.getActiveList() != null);
+        delete.setEnabled(controller.getActiveList() != null);
+        SavedList pending = controller.lastDeletedList();
+        undo.setVisible(pending != null);
+        undo.setEnabled(pending != null);
+        undo.setToolTipText(pending == null ? null : "Restore “" + pending.getName() + "”");
+        save.setEnabled(controller.getActiveList() != null || controller.hasUnsavedChanges());
         export.setEnabled(controller.getActiveList() != null);
         chooser.setEnabled(controller.getActiveList() != null);
     }
@@ -208,22 +241,30 @@ public class ListPanel extends JPanel implements ListView {
         rebuilding = true;
         try {
             List<SavedList> lists = controller.getSavedLists();
-            chooser.setModel(new DefaultComboBoxModel<>(lists.stream().map(SavedList::getName).toArray(String[]::new)));
+            chooser.setModel(new DefaultComboBoxModel<>(lists.toArray(SavedList[]::new)));
             chooser.setSelectedIndex(lists.isEmpty() ? -1 : lists.indexOf(controller.getActiveList()));
         } finally {
             rebuilding = false;
         }
         entries.setListData(items.toArray(String[]::new));
         status.setToolTipText(null);
-        status.setText(controller.getActiveList() == null ? "Create a list or load a JSON file"
-                : items.size() + (items.size() == 1 ? " item" : " items")
-                  + (controller.hasUnsavedChanges() ? "   •   Unsaved changes" : ""));
+        String summary = controller.getActiveList() == null
+                ? (controller.hasUnsavedChanges() ? "No lists" : "Create a list or load a JSON file")
+                : items.size() + (items.size() == 1 ? " item" : " items");
+        status.setText(summary + (controller.hasUnsavedChanges() ? "   •   Unsaved changes" : ""));
         updateButtons();
     }
 
     private static class PlainRenderer extends DefaultListCellRenderer {
         private PlainRenderer() {
             putClientProperty("html.disable", Boolean.TRUE);
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                      boolean selected, boolean focused) {
+            Object label = value instanceof SavedList saved ? saved.getName() : value;
+            return super.getListCellRendererComponent(list, label, index, selected, focused);
         }
     }
 }

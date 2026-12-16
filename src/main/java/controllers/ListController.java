@@ -21,6 +21,15 @@ public interface ListController {
      */
     void createNewList(String listName);
 
+    /** Remove the active list from this session. Save all lists to persist the change. */
+    void deleteActiveList();
+
+    /** Return the last list available for recovery, or null if none. */
+    SavedList lastDeletedList();
+
+    /** Restore the last deleted list to its former position. */
+    void undoDeleteList();
+
     /**
      * Adds the current selected catalog item to the active list.
      */
@@ -34,7 +43,7 @@ public interface ListController {
     void removeSelectedItemFromList(String itemId);
 
     /**
-     * Persists the active list state.
+     * Persists all lists, including an empty collection after deleting the last list.
      */
     void saveCurrentList();
 

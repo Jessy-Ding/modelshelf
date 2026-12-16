@@ -71,6 +71,84 @@ class ListPanelTest {
         });
     }
 
+    @Test
+    void cancelDeleteUndoAndSaveEmptyCollectionAreDistinctActions(@TempDir Path dir) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            SavedList study = new SavedList("Study");
+            study.addEntry(new SavedListEntry("sample", "keep me", 0));
+            var controller = controller(List.of(study));
+            String path = dir.resolve("lists.json").toString();
+            controller.setSavePath(path);
+            controller.saveCurrentList();
+            var confirmed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            var panel = new ListPanel(controller) {
+                @Override boolean confirmDelete(SavedList list) {
+                    assertSame(study, list);
+                    return confirmed.get();
+                }
+            };
+            controller.setListPresenter(panel::displayList);
+            panel.setStatisticsListener(id -> {});
+            JButton delete = button(panel, "Delete list");
+            JButton undo = button(panel, "Undo delete");
+            JButton save = button(panel, "Save all lists");
+
+            assertTrue(delete.isEnabled());
+            assertFalse(button(panel, "Remove selected").isEnabled());
+            delete.doClick(0);
+            assertSame(study, controller.getActiveList());
+            assertFalse(controller.hasUnsavedChanges());
+            assertFalse(undo.isVisible());
+
+            confirmed.set(true);
+            delete.doClick(0);
+            assertNull(controller.getActiveList());
+            assertFalse(delete.isEnabled());
+            assertFalse(button(panel, "View statistics").isEnabled());
+            assertFalse(button(panel, "Export CSV").isEnabled());
+            assertTrue(save.isEnabled());
+            assertTrue(undo.isVisible());
+            assertEquals(1, new JsonListRepository().loadLists(path).size());
+            undo.doClick(0);
+            assertSame(study, controller.getActiveList());
+            assertFalse(controller.hasUnsavedChanges());
+            assertTrue(button(panel, "View statistics").isEnabled());
+            assertFalse(undo.isVisible());
+
+            delete.doClick(0);
+            save.doClick(0);
+            assertTrue(new JsonListRepository().loadLists(path).isEmpty());
+            assertFalse(undo.isVisible());
+            assertFalse(save.isEnabled());
+            assertTrue(button(panel, "New list").isEnabled());
+        });
+    }
+
+    @Test
+    void importedListsWithMatchingNamesCanBeDeletedAndRestoredIndependently() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var first = new SavedList("Reading");
+            var second = new SavedList("Reading");
+            var controller = controller(List.of(first, second));
+            var panel = new ListPanel(controller) {
+                @Override boolean confirmDelete(SavedList list) {
+                    assertSame(second, list);
+                    return true;
+                }
+            };
+            controller.setListPresenter(panel::displayList);
+            var chooser = (JComboBox<?>) components(panel).filter(JComboBox.class::isInstance).findFirst().orElseThrow();
+            chooser.setSelectedIndex(1);
+            button(panel, "Delete list").doClick(0);
+            assertEquals(List.of(first), controller.getSavedLists());
+            button(panel, "Undo delete").doClick(0);
+            assertEquals(List.of(first, second), controller.getSavedLists());
+            assertEquals("Reading", second.getName());
+            assertSame(second, chooser.getSelectedItem());
+            assertFalse(controller.hasUnsavedChanges());
+        });
+    }
+
     private static ListControllerImpl controller(List<SavedList> lists) {
         return new ListControllerImpl(new ListService(new JsonListRepository(), new CsvListExportRepository()),
                 new Catalog(List.of()), Map.of(), lists);
