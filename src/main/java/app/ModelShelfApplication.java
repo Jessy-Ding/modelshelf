@@ -93,7 +93,11 @@ public final class ModelShelfApplication {
         StatisticsPanel charts = new StatisticsPanel(statistics);
         window = new MainFrame(browser, detail, listPanel, comparePanel, picks, charts);
         window.setStorageLocation(AppPaths.dataDirectory().toAbsolutePath().toString());
-        window.onRefresh(recommendations::refreshRecommendations, statistics::refreshStatistics);
+        charts.setEditFiltersListener(window::showCatalogView);
+        window.onRefresh(recommendations::refreshRecommendations, () -> {
+            browser.applyControls();
+            statistics.refreshStatistics();
+        });
         window.onActions(this::addToList, () -> comparison.addItemToComparison(selected.getId()),
                 this::chooseImport, this::removeImport);
 

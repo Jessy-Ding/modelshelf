@@ -1,21 +1,26 @@
 package controllers;
 
-/**
- * Controller interface for statistics workflow.
- */
-public interface StatisticsController {
+import java.util.Map;
 
-    /** Enables the scope selector only when the catalog can supply live browse results. */
+/** Select the population shared by every statistics tab. */
+public interface StatisticsController {
+    enum Scope { FULL, CURRENT, RATED, UNRATED }
+
     default boolean supportsCurrentResults() { return false; }
 
-    /** Switches the scope and publishes a fresh summary. */
-    default void useCurrentResults(boolean enabled) {
-        if (enabled) {
-            throw new UnsupportedOperationException("Catalog results are unavailable.");
+    default void setScope(Scope scope) {
+        if (scope != Scope.FULL) {
+            throw new UnsupportedOperationException("This scope is unavailable.");
         }
         refreshStatistics();
     }
 
-    /** Recomputes statistics and sends the result to the presenter. */
+    default void useCurrentResults(boolean enabled) {
+        setScope(enabled ? Scope.CURRENT : Scope.FULL);
+    }
+
+    /** Item counts from the same refresh that produced the displayed summary. */
+    default Map<Scope, Integer> scopeCounts() { return Map.of(); }
+
     void refreshStatistics();
 }

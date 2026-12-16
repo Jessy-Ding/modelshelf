@@ -79,6 +79,45 @@ class ModelShelfApplicationTest {
     }
 
     @Test
+    void statisticsAppliesPendingCatalogControlsAndKeepsScopeWhenReturning() throws Exception {
+        withApp(app -> {
+            var frame = app.window();
+            var catalog = first(frame, CatalogPanel.class);
+            var statistics = first(frame, StatisticsPanel.class);
+            var search = first(catalog, JTextField.class);
+            search.setText("BERT"); // No separate Search or Apply click.
+            frame.showStatisticsView();
+            var scope = all(statistics).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                    .filter(combo -> "Full catalog".equals(combo.getItemAt(0))).findFirst().orElseThrow();
+            var breakdown = first(statistics, JTable.class);
+            assertEquals(31, itemCount(breakdown));
+            scope.setSelectedIndex(1);
+            assertEquals(2, itemCount(breakdown));
+            click(frame, "Edit filters");
+            assertTrue(catalog.isVisible());
+            search.setText("");
+            var category = all(catalog).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                    .filter(combo -> combo.getItemCount() > 1 && "NLP".equals(combo.getItemAt(1)))
+                    .findFirst().orElseThrow();
+            category.setSelectedItem("AUDIO");
+            click(frame, "Statistics");
+            assertEquals(1, scope.getSelectedIndex());
+            assertEquals(2, itemCount(breakdown));
+            assertEquals("Speech recognition", breakdown.getValueAt(0, 0));
+            scope.setSelectedIndex(0);
+            assertEquals(31, itemCount(breakdown));
+        });
+    }
+
+    private static int itemCount(JTable table) {
+        int total = 0;
+        for (int row = 0; row < table.getRowCount(); row++) {
+            total += (int) table.getValueAt(row, 1);
+        }
+        return total;
+    }
+
+    @Test
     void replacingImportsClearsActionTargetsAndPrunesComparison() throws Exception {
         withApp(app -> {
             var frame = app.window();

@@ -10,6 +10,7 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -30,8 +31,7 @@ class StatisticsPanelTest {
             controller.setStatisticsPresenter(panel::displayStatistics);
             controller.refreshStatistics();
 
-            var scope = components(panel).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
-                    .filter(box -> box.getItemAt(0).equals("Full catalog")).findFirst().orElseThrow();
+            var scope = scopeSelector(panel);
             var table = find(panel, JTable.class);
             assertEquals(2, table.getRowCount());
             scope.setSelectedIndex(1);
@@ -56,13 +56,107 @@ class StatisticsPanelTest {
     }
 
     @Test
+    void matchingAllItemsIsExplainedAndTheNoticeClearsWhenFiltersNarrow() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var a = item("a", 2001);
+            var b = item("b", 2023);
+            var results = new AtomicReference<>(List.of(b, a)); // A different sort still matches all items.
+            var controller = new StatisticsControllerImpl(new StatisticsService(), List.of(a, b), Map.of());
+            controller.setCurrentResultsSupplier(results::get);
+            var panel = new StatisticsPanel(controller);
+            controller.setStatisticsPresenter(panel::displayStatistics);
+            controller.refreshStatistics();
+
+            var scope = scopeSelector(panel);
+            var table = find(panel, JTable.class);
+            assertEquals("Full catalog", scope.getSelectedItem());
+            scope.setSelectedIndex(1);
+            assertEquals("Current search & filters", scope.getSelectedItem());
+            assertTrue(showsAllItemsNotice(panel));
+            assertEquals(2, table.getRowCount());
+            assertEquals(50.0, table.getValueAt(0, 2));
+
+            results.set(List.of(a));
+            controller.refreshStatistics();
+            assertFalse(showsAllItemsNotice(panel));
+            assertEquals(1, table.getRowCount());
+            assertEquals(100.0, table.getValueAt(0, 2));
+            scope.setSelectedIndex(0);
+            assertEquals(2, table.getRowCount());
+        });
+    }
+
+    @Test
+    void ratingScopesPartitionTheCatalogAndFollowEditsEvenWithAnActiveSearch() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var all = List.of(item("a", 2001), item("b", 2015), item("c", 2023));
+            var rated = new UserItemData("a", "", ItemStatus.USEFUL, 1, Set.of());
+            var unrated = new UserItemData("b", "", ItemStatus.IN_PROGRESS, 0, Set.of());
+            var controller = new StatisticsControllerImpl(new StatisticsService(), all,
+                    Map.of("a", rated, "b", unrated));
+            controller.setCurrentResultsSupplier(() -> List.of(all.get(1)));
+            var panel = new StatisticsPanel(controller);
+            controller.setStatisticsPresenter(panel::displayStatistics);
+            controller.refreshStatistics();
+
+            var scope = scopeSelector(panel);
+            var table = find(panel, JTable.class);
+            assertEquals(4, scope.getItemCount());
+            assertEquals("Rated only", scope.getItemAt(2));
+            assertEquals("Unrated only", scope.getItemAt(3));
+            scope.setSelectedIndex(2);
+            assertEquals(1, table.getRowCount());
+            assertEquals(100.0, table.getValueAt(0, 2));
+            assertEquals(1.0, table.getValueAt(0, 4));
+
+            scope.setSelectedIndex(3);
+            assertEquals(2, table.getRowCount());
+            assertEquals(1, controller.getCurrentStatistics().getTrackedItemCount());
+            for (int row = 0; row < 2; row++) {
+                assertEquals(50.0, table.getValueAt(row, 2));
+                assertEquals(0, table.getValueAt(row, 3));
+                assertNull(table.getValueAt(row, 4));
+            }
+            controller.setUserData(Map.of("a", rated,
+                    "b", new UserItemData("b", "", ItemStatus.IN_PROGRESS, 5, Set.of())));
+            controller.refreshStatistics();
+            assertEquals(3, scope.getSelectedIndex());
+            assertEquals(1, table.getRowCount());
+            assertEquals(0, controller.getCurrentStatistics().getTrackedItemCount());
+            assertEquals(100.0, table.getValueAt(0, 2));
+            scope.setSelectedIndex(2);
+            assertEquals(2, table.getRowCount());
+            assertEquals(3.0, controller.getCurrentStatistics().getAverageRating());
+            controller.setUserData(Map.of());
+            controller.refreshStatistics();
+            assertEquals(0, table.getRowCount());
+            assertFalse(find(panel, JTabbedPane.class).isVisible());
+            scope.setSelectedIndex(3);
+            assertEquals(3, table.getRowCount());
+            assertTrue(find(panel, JTabbedPane.class).isVisible());
+        });
+    }
+
+    private static JComboBox<?> scopeSelector(StatisticsPanel panel) {
+        return components(panel).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                .filter(box -> "Full catalog".equals(box.getItemAt(0))).findFirst().orElseThrow();
+    }
+
+    private static boolean showsAllItemsNotice(StatisticsPanel panel) {
+        return components(panel).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                .filter(Component::isVisible)
+                .anyMatch(label -> label.getText() != null && label.getText().toLowerCase(Locale.ROOT).contains("all items"));
+    }
+
+    @Test
     void chartsAndEveryBreakdownRenderWithSparseYearsAndUnratedItems() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var panel = new StatisticsPanel(() -> {});
             var items = List.of(item("c", 1), item("a", Integer.MAX_VALUE), item("b", 2021));
             panel.displayStatistics(new StatisticsService().buildSummary(items, Map.of()));
             var tabs = find(panel, JTabbedPane.class);
-            var dimensions = find(panel, JComboBox.class);
+            var dimensions = components(panel).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                    .filter(box -> box.getItemAt(0) instanceof StatisticsSummary.Dimension).findFirst().orElseThrow();
             var table = find(panel, JTable.class);
             var image = new BufferedImage(850, 470, BufferedImage.TYPE_INT_RGB);
             panel.setSize(image.getWidth(), image.getHeight());

@@ -1,6 +1,7 @@
 package views.swing;
 
 import controllers.StatisticsController;
+import controllers.StatisticsController.Scope;
 import model.ItemStatus;
 import model.StatisticsSummary;
 import views.StatisticsView;
@@ -22,6 +23,10 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
             new Color(0x8563AC), BLUE, TEAL, AMBER, new Color(0xBAC7D4)
     };
 
+    private final StatisticsController controller;
+    private final JComboBox<String> scope = new JComboBox<>(
+            new String[]{"Full catalog", "Current search & filters", "Rated only", "Unrated only"});
+    private final JButton editFilters = new JButton("Edit filters");
     private final JPanel metrics = new JPanel(new GridLayout(1, 5, 8, 0));
     private final JLabel insight = new JLabel("Click Refresh to load statistics.");
     private final JPanel overview = new JPanel(new BorderLayout(0, 10));
@@ -31,15 +36,29 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
 
     public StatisticsPanel(StatisticsController controller) {
         super(new BorderLayout(0, 6));
+        this.controller = controller;
         setBorder(BorderFactory.createEmptyBorder(14, 16, 10, 16));
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         if (controller.supportsCurrentResults()) {
-            JComboBox<String> scope = new JComboBox<>(new String[]{"Full catalog", "Current search & filters"});
+            scope.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                               boolean selected, boolean focus) {
+                    int row = index < 0 ? scope.getSelectedIndex() : index;
+                    Integer count = row < 0 ? null : controller.scopeCounts().get(Scope.values()[row]);
+                    String text = value + (count == null || value == scope.getPrototypeDisplayValue()
+                            ? "" : "  (" + count + ")");
+                    return super.getListCellRendererComponent(list, text, index, selected, focus);
+                }
+            });
+            scope.setPrototypeDisplayValue("Current search & filters  (99999)");
             JLabel label = new JLabel("Scope");
             label.setLabelFor(scope);
             controls.add(label);
             controls.add(scope);
-            scope.addActionListener(e -> controller.useCurrentResults(scope.getSelectedIndex() == 1));
+            editFilters.setVisible(false);
+            controls.add(editFilters);
+            scope.addActionListener(e -> controller.setScope(selectedScope()));
         }
         JButton refreshButton = new JButton("Refresh");
         refreshButton.addActionListener(e -> controller.refreshStatistics());
@@ -61,8 +80,19 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
         add(tabs, BorderLayout.CENTER);
     }
 
+    public void setEditFiltersListener(Runnable edit) {
+        editFilters.addActionListener(e -> edit.run());
+    }
+
+    private Scope selectedScope() {
+        return Scope.values()[scope.getSelectedIndex()];
+    }
+
     @Override
     public void displayStatistics(StatisticsSummary summary) {
+        Scope selected = selectedScope();
+        editFilters.setVisible(selected == Scope.CURRENT && editFilters.getActionListeners().length > 0);
+        scope.repaint();
         metrics.removeAll();
         overview.removeAll();
         activity.removeAll();
@@ -79,14 +109,30 @@ public final class StatisticsPanel extends JPanel implements StatisticsView {
         breakdown.display(summary);
         tabs.setVisible(total > 0);
         if (total == 0) {
-            insight.setText("No items in this scope. Check your filters or import a catalog.");
+            insight.setText(switch (selected) {
+                case FULL -> "Your catalog is empty. Import a catalog to see statistics.";
+                case CURRENT -> "No matches. Choose Edit filters to change or clear the catalog search.";
+                case RATED -> "No ratings yet. Open an item and save a rating from 1 to 5.";
+                case UNRATED -> "All catalog items have a rating.";
+            });
         } else {
-            int count = summary.getTopCategoryCount();
-            String category = label(summary.getTopCategory());
-            insight.setText(category + " accounts for " + count + " of " + total + " ("
-                    + percent(count, total) + ").    "
-                    + (rated == 0 ? "Edit an item to add your first rating."
-                    : (total - rated) + " unrated. Your mean uses ratings from 1 to 5."));
+            if (selected == Scope.CURRENT) {
+                int full = controller.scopeCounts().getOrDefault(Scope.FULL, total);
+                insight.setText(total == full
+                        ? "Your search matches all items. Choose Edit filters to narrow the results in Catalog."
+                        : "Your current search matches " + total + " of " + full + " catalog items.");
+            } else if (selected == Scope.RATED) {
+                insight.setText("Showing items rated 1–5 across the full catalog, independent of your search.");
+            } else if (selected == Scope.UNRATED) {
+                insight.setText("Showing items without a rating across the full catalog. A rating of 0 counts as unrated.");
+            } else {
+                int count = summary.getTopCategoryCount();
+                String category = label(summary.getTopCategory());
+                insight.setText(category + " accounts for " + count + " of " + total + " ("
+                        + percent(count, total) + ").    "
+                        + (rated == 0 ? "Edit an item to add your first rating."
+                        : (total - rated) + " unrated. Your mean uses ratings from 1 to 5."));
+            }
             overview.add(pair(
                     chart("Category", bars(summary.getCountsByCategory(), total, TEAL)),
                     chart("Asset type", bars(summary.getCountsByAssetType(), total, BLUE))

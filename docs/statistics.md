@@ -1,6 +1,17 @@
 # Statistics
 
-Open **Statistics** to see the full catalog, including imported items. To analyze a subset, run a search or apply filters in **Catalog**, then choose **Current search & filters** in the statistics scope selector. Switching scope, opening the dashboard and clicking **Refresh** all recalculate the figures. An empty result clears the charts.
+The **Scope** menu shows how many items each option includes. Changing the scope immediately updates the cards, charts and breakdown table. **Refresh** recomputes the same selection.
+
+| Scope | Items counted |
+| --- | --- |
+| Full catalog | Every catalog item, including local imports |
+| Current search & filters | The items matching the search text and filters in **Catalog**. Opening **Statistics** applies pending changes automatically. |
+| Rated only | Items from the full catalog with a personal rating from 1 to 5 |
+| Unrated only | Items from the full catalog with a zero rating or no personal record |
+
+Searching and filtering only affect **Current search & filters**. If every item matches, the dashboard explains why the charts match the full catalog. Choose **Edit filters** to return to the catalog. Sorting alone leaves the totals unchanged. A scope with no results clears the charts.
+
+To try it with the bundled catalog, type `BERT` in **Catalog**, open **Statistics** and choose **Current search & filters**. The count drops from 31 to 2. Choose **Edit filters**, then **Clear** to reset the search.
 
 ## Overview
 

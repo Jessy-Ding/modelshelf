@@ -19,6 +19,7 @@ public final class MainFrame extends JFrame implements MainView {
     private final JPanel navigation = new JPanel(new GridLayout(1, 0, 4, 0));
     private final ButtonGroup group = new ButtonGroup();
     private final Map<String, JToggleButton> tabs = new LinkedHashMap<>();
+    private final Map<String, Runnable> refresh = new LinkedHashMap<>();
     private final JLabel selection = new JLabel();
     private final JLabel folder = new JLabel();
     private final JButton addList = new JButton("Add To List");
@@ -105,13 +106,17 @@ public final class MainFrame extends JFrame implements MainView {
     }
 
     private void showPage(String name) {
+        Runnable update = refresh.get(name);
+        if (update != null) {
+            update.run();
+        }
         tabs.get(name).setSelected(true);
         cards.show(content, name);
     }
 
     public void onRefresh(Runnable recommendations, Runnable statistics) {
-        tabs.get("Recommend").addActionListener(e -> recommendations.run());
-        tabs.get("Statistics").addActionListener(e -> statistics.run());
+        refresh.put("Recommend", recommendations);
+        refresh.put("Statistics", statistics);
     }
 
     public void onActions(Runnable addToList, Runnable addToCompare, Runnable importCatalog, Runnable removeImport) {

@@ -21,7 +21,8 @@ public class StatisticsControllerImpl implements StatisticsController {
     private Map<String, UserItemData> userData;
 
     private Supplier<List<CatalogItem>> currentResults;
-    private boolean useCurrentResults;
+    private Scope scope = Scope.FULL;
+    private Map<Scope, Integer> counts = Map.of();
     private Consumer<StatisticsSummary> statisticsPresenter;
 
     public StatisticsControllerImpl(StatisticsService statisticsService,
@@ -44,8 +45,8 @@ public class StatisticsControllerImpl implements StatisticsController {
 
     public void setCurrentResultsSupplier(Supplier<List<CatalogItem>> currentResults) {
         this.currentResults = currentResults;
-        if (currentResults == null) {
-            useCurrentResults = false;
+        if (currentResults == null && scope == Scope.CURRENT) {
+            scope = Scope.FULL;
         }
     }
 
@@ -55,11 +56,11 @@ public class StatisticsControllerImpl implements StatisticsController {
     }
 
     @Override
-    public void useCurrentResults(boolean enabled) {
-        if (enabled && !supportsCurrentResults()) {
+    public void setScope(Scope scope) {
+        if (scope == Scope.CURRENT && !supportsCurrentResults()) {
             throw new IllegalStateException("Catalog results are unavailable.");
         }
-        useCurrentResults = enabled;
+        this.scope = scope;
         refreshStatistics();
     }
 
@@ -95,6 +96,26 @@ public class StatisticsControllerImpl implements StatisticsController {
 
     /** Resolve live results on every refresh so a previous filter is never cached. */
     public StatisticsSummary getCurrentStatistics() {
-        return statisticsService.buildSummary(useCurrentResults ? currentResults.get() : allItems, userData);
+        List<CatalogItem> results = currentResults == null ? allItems : currentResults.get();
+        int rated = (int) allItems.stream().filter(this::isRated).count();
+        counts = Map.of(Scope.FULL, allItems.size(), Scope.CURRENT, results.size(),
+                Scope.RATED, rated, Scope.UNRATED, allItems.size() - rated);
+        List<CatalogItem> selected = switch (scope) {
+            case FULL -> allItems;
+            case CURRENT -> results;
+            case RATED, UNRATED -> allItems.stream()
+                    .filter(item -> isRated(item) == (scope == Scope.RATED)).toList();
+        };
+        return statisticsService.buildSummary(selected, userData);
+    }
+
+    private boolean isRated(CatalogItem item) {
+        UserItemData data = userData.get(item.getId());
+        return data != null && data.getPersonalRating() > 0;
+    }
+
+    @Override
+    public Map<Scope, Integer> scopeCounts() {
+        return counts;
     }
 }

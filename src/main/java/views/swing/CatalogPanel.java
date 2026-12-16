@@ -137,7 +137,8 @@ public class CatalogPanel extends JPanel implements CatalogView {
         return index <= 0 ? null : choices[index - 1];
     }
 
-    private void applyControls() {
+    /** Also commit pending search text and dropdown choices when opening Statistics. */
+    public void applyControls() {
         controller.setFilter(new FilterCriteria.Builder()
                 .category(selected(categoryBox, ItemCategory.values()))
                 .difficulty(selected(difficultyBox, DifficultyLevel.values()))
